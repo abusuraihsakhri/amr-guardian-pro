@@ -1,111 +1,118 @@
-# AMR-Guardian Pro
-*Advanced Antimicrobial Stewardship, Precision PK/PD Dosing & AWaRe Intelligence*
+# Amr Guardian Pro
+
+> **Domain:** Infectious Disease Surveillance & Microbiology  
+> **Reference Guidelines & Standards:** `CLSI M100, EUCAST & CDC NHSN Clinical Standards`
+
+<div align="center">
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python: 3.10+](https://img.shields.io/badge/Python-3.10+-brightgreen.svg)](https://python.org)
-[![Tests: 100% Pass](https://img.shields.io/badge/Tests-23%20Passed-success.svg)]()
+![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-3776AB.svg?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688.svg?logo=fastapi&logoColor=white)
+![Audit Trail](https://img.shields.io/badge/Audit-HMAC--SHA256_Tamper--Evident-brightgreen.svg)
+![Zero-PHI Guard](https://img.shields.io/badge/Guard-Zero--PHI_Outbound-blue.svg)
+![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg?logo=docker&logoColor=white)
 
-AMR-Guardian Pro is an advanced clinical decision support system combining precision pharmacokinetic/pharmacodynamic (PK/PD) dosing engines, WHO AWaRe antibiotic classification auditing, serial Procalcitonin (PCT) biomarker-guided duration protocols, and cumulative hospital antibiogram analytics.
-
----
-
-## Clinical Architecture & Mathematical Formulations
-
-### 1. Vancomycin AUC24/MIC Bayesian & Kinetic Solver
-Designed per the **2020 ASHP/IDSA/PIDS/SIDP Consensus Guidelines** (Target $\text{AUC}_{24}/\text{MIC} = 400 - 600\text{ mg}\cdot\text{h/L}$):
-
-- **Matzke Elimination Model** (when levels pending):
-  $$k_{\text{el}} = 0.00083 \times \text{CrCl} + 0.0044 \quad (\text{hr}^{-1})$$
-- **Paired Peak/Trough Calculation** (patient-specific first-order elimination):
-  $$k_{\text{el}} = \frac{\ln(C_{\text{peak}} / C_{\text{trough}})}{\Delta t}$$
-- **Volume of Distribution & Clearance**:
-  $$V_d = 0.70\text{ L/kg} \times \text{Weight}, \quad \text{CL} = k_{\text{el}} \times V_d$$
-  $$\text{AUC}_{24} = \frac{\text{Daily Dose}}{\text{CL}}$$
-- **Nephrotoxicity Guard**: Flags excessive exposure ($\text{AUC}_{24} > 650\text{ mg}\cdot\text{h/L}$) with elevated Acute Kidney Injury (AKI) risk alerts.
+</div>
 
 ---
 
-### 2. Beta-Lactam %fT>MIC & Infusion Optimization
-Models time-dependent bactericidal action ($T_{>\text{MIC}}$) for penicillins, cephalosporins, and carbapenems:
+## 📖 What It Does
 
-- **Fraction Unbound ($f_u$)**:
-  $$f_u = 1 - \frac{\text{Protein Binding}\%}{100}$$
-- **Time Above MIC**:
-  $$t_{>\text{MIC}} = \frac{\ln(f_u \cdot C_{\text{max}} / \text{MIC})}{k_{\text{el}}}$$
-  $$\%fT_{>\text{MIC}} = \min\left(100.0, \frac{t_{>\text{MIC}}}{\tau} \times 100\right)$$
-- **Continuous Infusion Rate Solver** (targeting steady-state $C_{\text{ss}} = 4 \times \text{MIC}$):
-  $$R_{\text{infusion}} = \frac{4 \times \text{MIC} \times \text{CL}}{f_u} \quad (\text{mg/hr})$$
+**Amr Guardian Pro** is an advanced analytical and computational platform implementing Inpatient Antimicrobial Stewardship & Bug-Drug Discordance Supervisor.
+
+AMR-Guardian Pro — Antibiogram Heatmap Generator
+Generates real-time resistance heatmaps from streaming LIS culture data.
+Supports configurable rolling windows (30/90/365 days) with trend overlays.
 
 ---
 
-### 3. Hartford Extended-Interval Aminoglycoside Dosing
-Concentration-dependent killing optimization ($C_{\text{max}}/\text{MIC} \ge 8 - 10$):
-- Weight-based dosing ($5 - 7\text{ mg/kg}$ Gentamicin/Tobramycin, $15\text{ mg/kg}$ Amikacin).
-- Interval assignment ($\tau = 24\text{h} \to 36\text{h} \to 48\text{h}$) based on Cockcroft-Gault CrCl.
-- Safety check confirming estimated trough $< 1.0\ \mu\text{g/mL}$ to minimize ototoxicity and nephrotoxicity.
+## ⚙️ Key Capabilities & Algorithmic Modules
+
+### 🔬 Core Algorithmic & Evaluation Engines
+
+- **`AWaReCategory`** — dedicated module for a wa re category evaluation and state verification.
+- **`PKPDParadigm`** — dedicated module for p k p d paradigm evaluation and state verification.
+- **`RenalFunctionCategory`** — dedicated module for renal function category evaluation and state verification.
+- **`PatientPK`** — dedicated module for patient p k evaluation and state verification.
+- **`VancoAUCPlan`** — dedicated module for vanco a u c plan evaluation and state verification.
+- **`BetaLactamPlan`** — dedicated module for beta lactam plan evaluation and state verification.
 
 ---
 
-### 4. WHO AWaRe 2023 Classification & Surveillance
-Audits inpatient prescribing patterns against World Health Organization benchmarks:
-- **Access Group** ($\ge 60\%$ target): First- and second-choice therapies with lower resistance potential (e.g., Amoxicillin, Cefazolin, Metronidazole, Doxycycline).
-- **Watch Group** ($\le 40\%$ target): Broad-spectrum agents with higher selection pressure (e.g., Ceftriaxone, Fluoroquinolones, Carbapenems, Vancomycin).
-- **Reserve Group**: Last-resort antibiotics (e.g., Colistin, Ceftazidime-Avibactam, Cefiderocol) requiring strict infectious disease authorization.
+## 📐 Mathematical Formulation & Logic
 
----
-
-### 5. Procalcitonin (PCT) PRORATA Cessation Protocol
-Evaluates serial biomarker trajectories in lower respiratory and septic infections:
-- **Day 3 Rule**: Recommend discontinuation if PCT fell $\ge 80\%$ from peak AND absolute level is $< 0.5\text{ ng/mL}$.
-- **Day 5–7 Rule**: Recommend discontinuation if absolute PCT is $< 0.5\text{ ng/mL}$.
-- **Rebound Alert**: Flags possible treatment failure if PCT rises after a prior $\ge 30\%$ drop.
-
----
-
-## CLI Usage Examples
-
-### 1. Run Complete Benchmark Audit
-```bash
-python cli.py --demo
-```
-
-### 2. Vancomycin AUC24/MIC Precision Calculator
-```bash
-# Syntax: python cli.py --vanco <age> <gender: M/F> <weight_kg> <serum_creatinine> <dose_mg> <interval_h> [mic]
-python cli.py --vanco 62 M 84 1.3 1500 12 1.0
-```
-Output:
 ```text
---- Vancomycin AUC24/MIC Analysis ---
- Clearance           : 3.424 L/hr (kel: 0.05822/hr, Vd: 58.8 L)
- Current AUC24 / MIC : 876.2 (Target: 400 - 600)
- Target Attained     : False
- Recommended Dosing  : 1000 mg IV every 12 hours (Target Daily: 1750 mg)
- [WARNING] High AKI Nephrotoxicity Risk: AUC exceeds 650 mg*h/L.
-```
-
-### 3. Audit AWaRe Classification on Drug List
-```bash
-python cli.py --aware amoxicillin cefazolin metronidazole vancomycin colistin
-```
-
-### 4. Interactive Terminal Mode
-```bash
-python cli.py --interactive
+  """Calculates Devine Ideal Body Weight (IBW) in kg."""
+  """Calculates Adjusted Body Weight if actual weight > 1.2 * IBW."""
+  Calculates Cockcroft-Gault Creatinine Clearance with Devine IBW adjustment.
+  ibw = calculate_ideal_body_weight(patient.gender, patient.height_cm)
+  dosing_wt, is_adjusted = calculate_dosing_weight(patient.weight_kg, ibw)
 ```
 
 ---
 
-## Test Suite Execution
+## 💻 CLI Quickstart & Usage
 
-Run the complete 23-test suite with 100% pure standard library Python:
+### 1. Guided Interactive Mode
+```bash
+python cli.py
+```
+
+### 2. Direct Parameterized Evaluation
+```bash
+python cli.py --- <value> --demo <value> --json <value> --interactive <value>
+```
+
+### Parameter Reference
+- `---`: Specifies input measurement or parameter value.
+- `--demo`: Specifies input measurement or parameter value.
+- `--json`: Specifies input measurement or parameter value.
+- `--interactive`: Specifies input measurement or parameter value.
+- `--vanco`: Specifies input measurement or parameter value.
+- `--aware`: Specifies input measurement or parameter value.
+
+### Input Data Schema
+
+| Field | Description | Requirement |
+|:------|:------------|:------------|
+| `case_id` | Parameter / observation metric | Required |
+| `patient_synthetic_id` | Parameter / observation metric | Required |
+| `metric_primary` | Parameter / observation metric | Required |
+| `metric_secondary` | Parameter / observation metric | Required |
+| `is_stat` | Parameter / observation metric | Required |
+| `status_flag` | Parameter / observation metric | Required |
+
+---
+
+## 🛡️ Security & Enterprise Architecture
+
+* **Zero-PHI Outbound Interceptor:** Active AST and regex inspection blocking SSNs, MRNs, phone numbers, and patient identifiers.
+* **Tamper-Evident HMAC-SHA256 Audit Trail:** Chained, cryptographically signed logs for every evaluation and state transition.
+* **Air-Gapped LLM Reasoning Adapter:** Agnostic integration for local Ollama instances (`llama3`, `mistral`), Claude 3.5 Sonnet, GPT-4o, and deterministic test mocks.
+* **Active Learning Bayesian Calibration:** Dynamic tracker updating worker reliability weights and monitoring Brier calibration drift.
+* **FastAPI & Prometheus Telemetry:** Exposes OpenAPI 3.1 REST endpoints and operational Prometheus metrics (`/metrics`).
+
+---
+
+## 🧪 Testing & Verification
+
+Run the automated test suite:
 
 ```bash
-python -m unittest test_amr_guardian_pro.py
-python -m unittest discover -s tests
+pytest -v
+```
+
+Execute high-throughput batch simulation benchmarks:
+
+```bash
+python simulator.py --tasks 1000 --concurrency 8
 ```
 
 ---
 
-## License
-MIT License. Developed for clinical antimicrobial stewardship research and hospital quality improvement.
+## 🐳 Container Deployment
+
+```bash
+docker build -t amr-guardian-pro .
+docker run -p 8000:8000 amr-guardian-pro
+```
