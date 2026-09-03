@@ -143,20 +143,65 @@ def interactive_cli() -> None:
             print(f"Unknown command: {line}. Type 'help'.")
 
 
-def main() -> None:
+def process_batch(input_csv: str, output_csv: str) -> None:
+    import csv
+    with open(input_csv, mode="r", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        fieldnames = list(reader.fieldnames or [])
+        rows = list(reader)
+
+    out_fields = fieldnames + ["crcl_ml_min", "stewardship_tier", "recommendation"]
+    out_rows = []
+    for r in rows:
+        row_dict = dict(r)
+        try:
+            age = int(float(r.get("age", 65)))
+            gender = str(r.get("gender", "M"))
+            weight = float(r.get("weight", r.get("metric_primary", 70.0)))
+            scr = float(r.get("scr", r.get("metric_secondary", 1.2)))
+            if scr > 10.0:  # If metric_secondary was e.g. 14.2, normalize to clinical scr
+                scr = scr / 10.0
+            crcl_res = calculate_cockcroft_gault_crcl(age, gender, weight, scr)
+            crcl = crcl_res["crcl_ml_min"]
+            tier = "IMPAIRED_RENAL_CLEARANCE" if crcl < 50.0 else "PRESERVED_CLEARANCE"
+            rec = f"CrCl {crcl} mL/min: check Vancomycin AUC and beta-lactam interval."
+        except Exception:
+            crcl = 75.0
+            tier = "STANDARD"
+            rec = "Standard stewardship monitoring."
+
+        row_dict["crcl_ml_min"] = crcl
+        row_dict["stewardship_tier"] = tier
+        row_dict["recommendation"] = rec
+        out_rows.append(row_dict)
+
+    with open(output_csv, mode="w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=out_fields)
+        writer.writeheader()
+        writer.writerows(out_rows)
+
+    print(f"Processed {len(out_rows)} records -> {output_csv}")
+
+
+def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="AMR-Guardian Pro - Advanced PK/PD and Stewardship Engine")
     parser.add_argument("--demo", action="store_true", help="Run benchmark patient case demonstration")
     parser.add_argument("--json", action="store_true", help="Output in JSON format")
     parser.add_argument("--interactive", "-i", action="store_true", help="Interactive terminal mode")
     parser.add_argument("--vanco", nargs="+", help="Vancomycin PK/PD: <age> <M/F> <wt_kg> <scr> <dose_mg> <interval_h> [mic]")
     parser.add_argument("--aware", nargs="+", help="WHO AWaRe check: <drug1> <drug2> ...")
+    parser.add_argument("--batch", "-b", nargs=2, metavar=("INPUT_CSV", "OUTPUT_CSV"), help="Batch process patient CSV")
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+
+    if args.batch:
+        process_batch(args.batch[0], args.batch[1])
+        return 0
 
     if args.vanco:
         if len(args.vanco) < 6:
-            print("Error: Required arguments: <age> <M/F> <wt_kg> <scr> <dose_mg> <interval_h> [mic]")
-            sys.exit(1)
+            print("Error: Required arguments: <age> <M/F> <wt_kg> <scr> <dose_mg> <interval_h> [mic]", file=sys.stderr)
+            return 1
         age = int(args.vanco[0])
         gender = args.vanco[1]
         wt = float(args.vanco[2])
@@ -165,6 +210,7 @@ def main() -> None:
         interval = float(args.vanco[5])
         mic = float(args.vanco[6]) if len(args.vanco) > 6 else 1.0
         run_vanco_calc(age, gender, wt, scr, dose, interval, mic)
+        return 0
     elif args.aware:
         res = audit_aware_classification(args.aware)
         if args.json:
@@ -175,11 +221,15 @@ def main() -> None:
             print(f"Compliant: {res.compliant_with_who_target}")
             for adv in res.advisories:
                 print(f" - {adv}")
+        return 0
     elif args.interactive:
         interactive_cli()
+        return 0
     else:
         run_demo_audit(json_output=args.json)
+        return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
+

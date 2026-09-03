@@ -203,9 +203,36 @@ class TestAMRGuardianProDirector(unittest.TestCase):
         )
         self.assertEqual(dossier["patient_id"], "PT-DIR-01")
         self.assertIsNotNone(dossier["vancomycin_pkpd"])
-        self.assertIsNotNone(dossier["pct_recommendations"])
         self.assertEqual(len(dossier["pct_recommendations"]), 2)
+
+
+class TestCLICommands(unittest.TestCase):
+    def test_cli_demo_json(self):
+        from cli import main
+        import io
+        from unittest.mock import patch
+        with patch("sys.stdout", new=io.StringIO()) as fake_out:
+            code = main(["--demo", "--json"])
+            self.assertEqual(code, 0)
+            self.assertIn("patient_id", fake_out.getvalue())
+
+    def test_cli_aware(self):
+        from cli import main
+        code = main(["--aware", "amoxicillin", "meropenem", "colistin"])
+        self.assertEqual(code, 0)
+
+    def test_cli_batch(self):
+        from cli import main
+        import os
+        import tempfile
+        sample_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sample.csv")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_file = os.path.join(tmpdir, "out_batch.csv")
+            code = main(["--batch", sample_path, out_file])
+            self.assertEqual(code, 0)
+            self.assertTrue(os.path.exists(out_file))
 
 
 if __name__ == "__main__":
     unittest.main()
+
